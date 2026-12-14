@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { 
   View, Text, FlatList, Image, ActivityIndicator, 
   TouchableOpacity, StyleSheet, Modal, ScrollView, Alert, Vibration 
@@ -8,10 +8,12 @@ import * as Notifications from 'expo-notifications';
 import { fetchKostCatalog } from '../services/kostService';
 import { removeSecureData } from '../utils/storage';
 import { useUser } from '../context/UserContext';
+import KostCardItem from '../components/KostCardItem';
 import TodoSurveyScreen from './TodoSurveyScreen';
 import LocationMapScreen from './LocationMapScreen';
 import NotificationCenterScreen from './NotificationCenterScreen';
 import ProfileLifecycleScreen from './ProfileLifecycleScreen';
+import PerformanceMonitorScreen from './PerformanceMonitorScreen';
 
 export default function HomeScreen({ token, onLogout }) {
   // Task 01 & 02 (Week 12): Konsumsi Global State & Persisted Theme dari Context
@@ -34,6 +36,7 @@ export default function HomeScreen({ token, onLogout }) {
   const [showMapScreen, setShowMapScreen] = useState(false);
   const [showNotifScreen, setShowNotifScreen] = useState(false);
   const [showProfileScreen, setShowProfileScreen] = useState(false);
+  const [showPerfScreen, setShowPerfScreen] = useState(false);
 
   // Task 03 (Week 11): Menangani Interaksi Saat Pengguna Mengetuk Notifikasi (Deep Linking)
   useEffect(() => {
@@ -42,6 +45,7 @@ export default function HomeScreen({ token, onLogout }) {
 
       setShowNotifScreen(false);
       setShowProfileScreen(false);
+      setShowPerfScreen(false);
       if (targetScreen === 'survey') {
         setShowMapScreen(false);
         setShowTodoScreen(true);
@@ -61,7 +65,7 @@ export default function HomeScreen({ token, onLogout }) {
 
     let subscription;
     const subscribeSensor = async () => {
-      Accelerometer.setUpdateInterval(100);
+      Accelerometer.setUpdateInterval(150);
 
       subscription = Accelerometer.addListener((data) => {
         setSensorData(data);
@@ -80,6 +84,7 @@ export default function HomeScreen({ token, onLogout }) {
 
     subscribeSensor();
 
+    // Cleanup wajib saat unmount (Week 13 Task 03)
     return () => {
       if (subscription) subscription.remove();
     };
@@ -109,6 +114,23 @@ export default function HomeScreen({ token, onLogout }) {
     }
   };
 
+  // Task 02 (Week 13): Stabilkan referensi fungsi dengan useCallback agar React.memo bekerja optimal
+  const handleSelectKost = useCallback((item) => {
+    setSelectedKost(item);
+    setModalVisible(true);
+  }, []);
+
+  const renderKostItem = useCallback(
+    ({ item }) => (
+      <KostCardItem
+        item={item}
+        isDark={isDark}
+        onSelectKost={handleSelectKost}
+      />
+    ),
+    [isDark, handleSelectKost]
+  );
+
   const handleLogout = async () => {
     await removeSecureData('user_token');
     onLogout();
@@ -128,6 +150,10 @@ export default function HomeScreen({ token, onLogout }) {
 
   if (showProfileScreen) {
     return <ProfileLifecycleScreen onBack={() => setShowProfileScreen(false)} />;
+  }
+
+  if (showPerfScreen) {
+    return <PerformanceMonitorScreen onBack={() => setShowPerfScreen(false)} />;
   }
 
   if (loading) {
@@ -179,7 +205,7 @@ export default function HomeScreen({ token, onLogout }) {
         </TouchableOpacity>
       </View>
 
-      {/* Bar Navigasi Fitur Praktikum (Week 8, 10, 11, 12) */}
+      {/* Bar Navigasi Fitur Praktikum (Week 8 - Week 13) */}
       <View style={styles.navBar}>
         <TouchableOpacity 
           style={[styles.navPill, { backgroundColor: '#F3E5F5' }]} 
@@ -204,6 +230,12 @@ export default function HomeScreen({ token, onLogout }) {
           onPress={() => setShowNotifScreen(true)}
         >
           <Text style={[styles.navPillText, { color: '#856404' }]}>🔔 Notif</Text>
+        </TouchableOpacity>
+        <TouchableOpacity 
+          style={[styles.navPill, { backgroundColor: '#E0F7FA' }]} 
+          onPress={() => setShowPerfScreen(true)}
+        >
+          <Text style={[styles.navPillText, { color: '#00838F' }]}>⚡ Perf</Text>
         </TouchableOpacity>
       </View>
 
@@ -234,31 +266,16 @@ export default function HomeScreen({ token, onLogout }) {
 
       <Text style={[styles.sectionTitle, isDark && styles.textLight]}>Katalog Kos Terdekat</Text>
 
+      {/* Task 02 (Week 13): FlatList Optimization (Pagination / Windowing / Memoized Items) */}
       <FlatList
         data={kostList}
         keyExtractor={(item) => item.id}
+        renderItem={renderKostItem}
         showsVerticalScrollIndicator={false}
-        renderItem={({ item }) => (
-          <TouchableOpacity 
-            style={[styles.card, isDark && styles.cardDark]} 
-            activeOpacity={0.8}
-            onPress={() => {
-              setSelectedKost(item);
-              setModalVisible(true);
-            }}
-          >
-            <Image source={{ uri: item.image }} style={styles.cardImage} />
-            <View style={styles.cardContent}>
-              <Text style={[styles.kostName, isDark && styles.textLight]}>{item.name}</Text>
-              <Text style={styles.kostPrice}>{item.price}</Text>
-              <View style={styles.badgeRow}>
-                <Text style={styles.badgeType}>{item.type}</Text>
-                <Text style={styles.badgeRoom}>Sisa {item.availableRooms} kamar</Text>
-                <Text style={styles.clickHint}>Lihat Detail ➔</Text>
-              </View>
-            </View>
-          </TouchableOpacity>
-        )}
+        initialNumToRender={4}
+        maxToRenderPerBatch={4}
+        windowSize={5}
+        removeClippedSubviews={true}
       />
 
       {/* MODAL DETAIL KOS */}
@@ -325,9 +342,9 @@ const styles = StyleSheet.create({
   logoutBtn: { backgroundColor: '#FFE5E5', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
   logoutText: { color: '#D9534F', fontWeight: 'bold', fontSize: 12 },
   
-  navBar: { flexDirection: 'row', gap: 6, marginBottom: 12 },
+  navBar: { flexDirection: 'row', gap: 5, marginBottom: 12 },
   navPill: { flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center' },
-  navPillText: { fontWeight: 'bold', fontSize: 11 },
+  navPillText: { fontWeight: 'bold', fontSize: 10 },
 
   sectionTitle: { fontSize: 18, fontWeight: 'bold', marginBottom: 12, color: '#212529' },
   
@@ -349,16 +366,6 @@ const styles = StyleSheet.create({
   sensorBoxDark: { backgroundColor: '#0F172A' },
   sensorAxis: { fontSize: 10, color: '#6C757D', fontWeight: '600' },
   sensorValue: { fontSize: 15, fontWeight: 'bold', color: '#007AFF', marginTop: 2 },
-
-  card: { backgroundColor: '#FFF', borderRadius: 12, marginBottom: 16, overflow: 'hidden', elevation: 3, shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 4 },
-  cardImage: { width: '100%', height: 180 },
-  cardContent: { padding: 14 },
-  kostName: { fontSize: 16, fontWeight: 'bold', marginBottom: 4, color: '#212529' },
-  kostPrice: { fontSize: 15, color: '#28A745', fontWeight: '600', marginBottom: 8 },
-  badgeRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  badgeType: { backgroundColor: '#E3F2FD', color: '#0D47A1', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, fontSize: 12 },
-  badgeRoom: { backgroundColor: '#FFF3E0', color: '#E65100', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, fontSize: 12 },
-  clickHint: { marginLeft: 'auto', color: '#007AFF', fontSize: 12, fontWeight: 'bold' },
 
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
   modalContent: { backgroundColor: '#FFF', borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '85%' },
