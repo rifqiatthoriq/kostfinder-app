@@ -7,11 +7,17 @@ import { Accelerometer } from 'expo-sensors';
 import * as Notifications from 'expo-notifications';
 import { fetchKostCatalog } from '../services/kostService';
 import { removeSecureData } from '../utils/storage';
+import { useUser } from '../context/UserContext';
 import TodoSurveyScreen from './TodoSurveyScreen';
 import LocationMapScreen from './LocationMapScreen';
 import NotificationCenterScreen from './NotificationCenterScreen';
+import ProfileLifecycleScreen from './ProfileLifecycleScreen';
 
 export default function HomeScreen({ token, onLogout }) {
+  // Task 01 & 02 (Week 12): Konsumsi Global State & Persisted Theme dari Context
+  const { userName, campusTarget, themeMode } = useUser();
+  const isDark = themeMode === 'dark';
+
   const [kostList, setKostList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [errorType, setErrorType] = useState(null);
@@ -27,14 +33,15 @@ export default function HomeScreen({ token, onLogout }) {
   const [showTodoScreen, setShowTodoScreen] = useState(false);
   const [showMapScreen, setShowMapScreen] = useState(false);
   const [showNotifScreen, setShowNotifScreen] = useState(false);
+  const [showProfileScreen, setShowProfileScreen] = useState(false);
 
   // Task 03 (Week 11): Menangani Interaksi Saat Pengguna Mengetuk Notifikasi (Deep Linking)
   useEffect(() => {
     const responseListener = Notifications.addNotificationResponseReceivedListener((response) => {
       const targetScreen = response.notification.request.content.data?.screen;
 
-      // Tutup layar notif terlebih dahulu lalu arahkan ke halaman sesuai payload
       setShowNotifScreen(false);
+      setShowProfileScreen(false);
       if (targetScreen === 'survey') {
         setShowMapScreen(false);
         setShowTodoScreen(true);
@@ -119,30 +126,34 @@ export default function HomeScreen({ token, onLogout }) {
     return <NotificationCenterScreen onBack={() => setShowNotifScreen(false)} />;
   }
 
+  if (showProfileScreen) {
+    return <ProfileLifecycleScreen onBack={() => setShowProfileScreen(false)} />;
+  }
+
   if (loading) {
     return (
-      <View style={styles.centerContainer}>
+      <View style={[styles.centerContainer, isDark && styles.containerDark]}>
         <ActivityIndicator size="large" color="#007AFF" />
-        <Text style={styles.stateTitle}>Memuat data...</Text>
-        <Text style={styles.stateSubtitle}>Mohon tunggu sebentar.</Text>
+        <Text style={[styles.stateTitle, isDark && styles.textLight]}>Memuat data...</Text>
+        <Text style={[styles.stateSubtitle, isDark && styles.textMutedDark]}>Mohon tunggu sebentar.</Text>
       </View>
     );
   }
 
   if (errorType) {
     return (
-      <View style={styles.centerContainer}>
+      <View style={[styles.centerContainer, isDark && styles.containerDark]}>
         <Text style={styles.iconText}>
           {errorType === 'OFFLINE' ? '📡' : errorType === 'TIMEOUT' ? '⏰' : '⚠️'}
         </Text>
-        <Text style={styles.stateTitle}>
+        <Text style={[styles.stateTitle, isDark && styles.textLight]}>
           {errorType === 'OFFLINE' 
             ? 'Tidak Ada Koneksi Internet' 
             : errorType === 'TIMEOUT' 
             ? 'Waktu Habis' 
             : 'Gagal Memuat Data'}
         </Text>
-        <Text style={styles.stateSubtitle}>{errorMessage}</Text>
+        <Text style={[styles.stateSubtitle, isDark && styles.textMutedDark]}>{errorMessage}</Text>
 
         <TouchableOpacity style={styles.retryButton} onPress={() => loadData()}>
           <Text style={styles.retryButtonText}>🔄 Coba Lagi</Text>
@@ -152,25 +163,35 @@ export default function HomeScreen({ token, onLogout }) {
   }
 
   return (
-    <View style={styles.container}>
-      {/* Header */}
+    <View style={[styles.container, isDark && styles.containerDark]}>
+      {/* Header Tersinkronisasi dengan Global State */}
       <View style={styles.header}>
-        <View>
-          <Text style={styles.greeting}>Halo, Mahasiswa!</Text>
-          <Text style={styles.location}>📍 Area Kampus Malang</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.greeting, isDark && styles.textLight]}>
+            Halo, {userName}!
+          </Text>
+          <Text style={[styles.location, isDark && styles.textMutedDark]}>
+            📍 {campusTarget}
+          </Text>
         </View>
         <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
           <Text style={styles.logoutText}>Logout</Text>
         </TouchableOpacity>
       </View>
 
-      {/* Bar Navigasi Fitur Praktikum (Week 8, 10, 11) */}
+      {/* Bar Navigasi Fitur Praktikum (Week 8, 10, 11, 12) */}
       <View style={styles.navBar}>
+        <TouchableOpacity 
+          style={[styles.navPill, { backgroundColor: '#F3E5F5' }]} 
+          onPress={() => setShowProfileScreen(true)}
+        >
+          <Text style={[styles.navPillText, { color: '#7B1FA2' }]}>👤 Profil</Text>
+        </TouchableOpacity>
         <TouchableOpacity 
           style={[styles.navPill, { backgroundColor: '#E8F5E9' }]} 
           onPress={() => setShowMapScreen(true)}
         >
-          <Text style={[styles.navPillText, { color: '#28A745' }]}>📍 Peta LBS</Text>
+          <Text style={[styles.navPillText, { color: '#28A745' }]}>📍 Peta</Text>
         </TouchableOpacity>
         <TouchableOpacity 
           style={[styles.navPill, { backgroundColor: '#E3F2FD' }]} 
@@ -187,31 +208,31 @@ export default function HomeScreen({ token, onLogout }) {
       </View>
 
       {/* Panel Monitoring Sensor Accelerometer */}
-      <View style={[styles.sensorCard, isShaking && styles.sensorCardActive]}>
+      <View style={[styles.sensorCard, isDark && styles.cardDark, isShaking && styles.sensorCardActive]}>
         <View style={styles.sensorHeader}>
-          <Text style={styles.sensorTitle}>📱 Live Accelerometer Sensor</Text>
+          <Text style={[styles.sensorTitle, isDark && styles.textLight]}>📱 Live Accelerometer Sensor</Text>
           <Text style={[styles.sensorBadge, isShaking && styles.sensorBadgeActive]}>
             {isShaking ? '🔔 GOYANG TERDETEKSI!' : '🟢 Sensor Aktif'}
           </Text>
         </View>
 
         <View style={styles.sensorDataRow}>
-          <View style={styles.sensorBox}>
+          <View style={[styles.sensorBox, isDark && styles.sensorBoxDark]}>
             <Text style={styles.sensorAxis}>X (Kiri/Kanan)</Text>
             <Text style={styles.sensorValue}>{sensorData.x.toFixed(2)}</Text>
           </View>
-          <View style={styles.sensorBox}>
+          <View style={[styles.sensorBox, isDark && styles.sensorBoxDark]}>
             <Text style={styles.sensorAxis}>Y (Atas/Bawah)</Text>
             <Text style={styles.sensorValue}>{sensorData.y.toFixed(2)}</Text>
           </View>
-          <View style={styles.sensorBox}>
+          <View style={[styles.sensorBox, isDark && styles.sensorBoxDark]}>
             <Text style={styles.sensorAxis}>Z (Depan/Belakang)</Text>
             <Text style={styles.sensorValue}>{sensorData.z.toFixed(2)}</Text>
           </View>
         </View>
       </View>
 
-      <Text style={styles.sectionTitle}>Katalog Kos Terdekat</Text>
+      <Text style={[styles.sectionTitle, isDark && styles.textLight]}>Katalog Kos Terdekat</Text>
 
       <FlatList
         data={kostList}
@@ -219,7 +240,7 @@ export default function HomeScreen({ token, onLogout }) {
         showsVerticalScrollIndicator={false}
         renderItem={({ item }) => (
           <TouchableOpacity 
-            style={styles.card} 
+            style={[styles.card, isDark && styles.cardDark]} 
             activeOpacity={0.8}
             onPress={() => {
               setSelectedKost(item);
@@ -228,7 +249,7 @@ export default function HomeScreen({ token, onLogout }) {
           >
             <Image source={{ uri: item.image }} style={styles.cardImage} />
             <View style={styles.cardContent}>
-              <Text style={styles.kostName}>{item.name}</Text>
+              <Text style={[styles.kostName, isDark && styles.textLight]}>{item.name}</Text>
               <Text style={styles.kostPrice}>{item.price}</Text>
               <View style={styles.badgeRow}>
                 <Text style={styles.badgeType}>{item.type}</Text>
@@ -248,21 +269,21 @@ export default function HomeScreen({ token, onLogout }) {
         onRequestClose={() => setModalVisible(false)}
       >
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+          <View style={[styles.modalContent, isDark && styles.cardDark]}>
             {selectedKost && (
               <ScrollView showsVerticalScrollIndicator={false}>
                 <Image source={{ uri: selectedKost.image }} style={styles.modalImage} />
                 <View style={{ padding: 16 }}>
-                  <Text style={styles.modalTitle}>{selectedKost.name}</Text>
+                  <Text style={[styles.modalTitle, isDark && styles.textLight]}>{selectedKost.name}</Text>
                   <Text style={styles.modalPrice}>{selectedKost.price}</Text>
-                  <Text style={styles.modalLocation}>{selectedKost.location}</Text>
+                  <Text style={[styles.modalLocation, isDark && styles.textMutedDark]}>{selectedKost.location}</Text>
 
                   <View style={styles.divider} />
 
-                  <Text style={styles.subHeading}>Deskripsi</Text>
-                  <Text style={styles.descText}>{selectedKost.description}</Text>
+                  <Text style={[styles.subHeading, isDark && styles.textLight]}>Deskripsi</Text>
+                  <Text style={[styles.descText, isDark && styles.textMutedDark]}>{selectedKost.description}</Text>
 
-                  <Text style={styles.subHeading}>Fasilitas</Text>
+                  <Text style={[styles.subHeading, isDark && styles.textLight]}>Fasilitas</Text>
                   <View style={styles.facilityContainer}>
                     {selectedKost.facilities.map((fac, idx) => (
                       <Text key={idx} style={styles.facilityBadge}>✓ {fac}</Text>
@@ -294,18 +315,21 @@ export default function HomeScreen({ token, onLogout }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F4F6F8', paddingHorizontal: 16, paddingTop: 50 },
+  containerDark: { backgroundColor: '#121826' },
   centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, backgroundColor: '#F4F6F8' },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
-  greeting: { fontSize: 19, fontWeight: 'bold' },
+  greeting: { fontSize: 19, fontWeight: 'bold', color: '#212529' },
   location: { color: '#6C757D', fontSize: 12 },
+  textLight: { color: '#F8FAFC' },
+  textMutedDark: { color: '#94A3B8' },
   logoutBtn: { backgroundColor: '#FFE5E5', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
   logoutText: { color: '#D9534F', fontWeight: 'bold', fontSize: 12 },
   
-  navBar: { flexDirection: 'row', gap: 8, marginBottom: 12 },
+  navBar: { flexDirection: 'row', gap: 6, marginBottom: 12 },
   navPill: { flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: 'center' },
-  navPillText: { fontWeight: 'bold', fontSize: 12 },
+  navPillText: { fontWeight: 'bold', fontSize: 11 },
 
-  sectionTitle: { fontSize: 18, fontWeight: 'bold', marginBottom: 12 },
+  sectionTitle: { fontSize: 18, fontWeight: 'bold', marginBottom: 12, color: '#212529' },
   
   iconText: { fontSize: 48, marginBottom: 12 },
   stateTitle: { fontSize: 20, fontWeight: 'bold', color: '#212529', textAlign: 'center', marginBottom: 6 },
@@ -314,6 +338,7 @@ const styles = StyleSheet.create({
   retryButtonText: { color: '#FFF', fontWeight: 'bold', fontSize: 15 },
   
   sensorCard: { backgroundColor: '#FFF', padding: 14, borderRadius: 12, marginBottom: 16, borderWidth: 1, borderColor: '#E9ECEF' },
+  cardDark: { backgroundColor: '#1E293B', borderColor: '#334155' },
   sensorCardActive: { borderColor: '#DC3545', backgroundColor: '#FFF5F5' },
   sensorHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
   sensorTitle: { fontSize: 14, fontWeight: 'bold', color: '#343A40' },
@@ -321,13 +346,14 @@ const styles = StyleSheet.create({
   sensorBadgeActive: { color: '#DC3545', backgroundColor: '#FFE5E5' },
   sensorDataRow: { flexDirection: 'row', justifyContent: 'space-between' },
   sensorBox: { flex: 1, alignItems: 'center', backgroundColor: '#F8F9FA', paddingVertical: 8, borderRadius: 8, marginHorizontal: 2 },
+  sensorBoxDark: { backgroundColor: '#0F172A' },
   sensorAxis: { fontSize: 10, color: '#6C757D', fontWeight: '600' },
   sensorValue: { fontSize: 15, fontWeight: 'bold', color: '#007AFF', marginTop: 2 },
 
   card: { backgroundColor: '#FFF', borderRadius: 12, marginBottom: 16, overflow: 'hidden', elevation: 3, shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 4 },
   cardImage: { width: '100%', height: 180 },
   cardContent: { padding: 14 },
-  kostName: { fontSize: 16, fontWeight: 'bold', marginBottom: 4 },
+  kostName: { fontSize: 16, fontWeight: 'bold', marginBottom: 4, color: '#212529' },
   kostPrice: { fontSize: 15, color: '#28A745', fontWeight: '600', marginBottom: 8 },
   badgeRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   badgeType: { backgroundColor: '#E3F2FD', color: '#0D47A1', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, fontSize: 12 },
@@ -337,11 +363,11 @@ const styles = StyleSheet.create({
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
   modalContent: { backgroundColor: '#FFF', borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '85%' },
   modalImage: { width: '100%', height: 220, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
-  modalTitle: { fontSize: 20, fontWeight: 'bold', marginBottom: 4 },
+  modalTitle: { fontSize: 20, fontWeight: 'bold', marginBottom: 4, color: '#212529' },
   modalPrice: { fontSize: 18, color: '#28A745', fontWeight: 'bold', marginBottom: 4 },
   modalLocation: { color: '#6C757D', fontSize: 13 },
   divider: { height: 1, backgroundColor: '#E9ECEF', marginVertical: 12 },
-  subHeading: { fontSize: 15, fontWeight: 'bold', marginTop: 8, marginBottom: 6 },
+  subHeading: { fontSize: 15, fontWeight: 'bold', marginTop: 8, marginBottom: 6, color: '#212529' },
   descText: { color: '#495057', lineHeight: 20, fontSize: 13 },
   facilityContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 },
   facilityBadge: { backgroundColor: '#E8F5E9', color: '#2E7D32', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6, fontSize: 12 },

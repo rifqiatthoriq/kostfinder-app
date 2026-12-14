@@ -3,25 +3,24 @@ import { View, ActivityIndicator } from 'react-native';
 import LoginScreen from './src/screens/LoginScreen';
 import HomeScreen from './src/screens/HomeScreen';
 import { getSecureData } from './src/utils/storage';
+import { UserProvider } from './src/context/UserContext';
 
 export default function App() {
   const [userToken, setUserToken] = useState(null);
-  const [checkingSession, setCheckingSession] = useState(true);
+  const [isLoading, setIsLoading] = useState(true);
 
-  // Task 03: Otomatis membaca token dari SecureStore saat aplikasi pertama kali dibuka
   useEffect(() => {
+    const checkSession = async () => {
+      const savedToken = await getSecureData('user_token');
+      if (savedToken) {
+        setUserToken(savedToken);
+      }
+      setIsLoading(false);
+    };
     checkSession();
   }, []);
 
-  const checkSession = async () => {
-    const token = await getSecureData('user_token');
-    if (token) {
-      setUserToken(token);
-    }
-    setCheckingSession(false);
-  };
-
-  if (checkingSession) {
+  if (isLoading) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
         <ActivityIndicator size="large" color="#007AFF" />
@@ -29,14 +28,13 @@ export default function App() {
     );
   }
 
-  return userToken ? (
-    <HomeScreen 
-      token={userToken} 
-      onLogout={() => setUserToken(null)} 
-    />
-  ) : (
-    <LoginScreen 
-      onLoginSuccess={(newToken) => setUserToken(newToken)} 
-    />
+  return (
+    <UserProvider>
+      {userToken ? (
+        <HomeScreen token={userToken} onLogout={() => setUserToken(null)} />
+      ) : (
+        <LoginScreen onLoginSuccess={(token) => setUserToken(token)} />
+      )}
+    </UserProvider>
   );
 }
