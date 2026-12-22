@@ -1,6 +1,28 @@
 {
-  "plugins": [
-    "expo-secure-store",
-    "expo-status-bar"
-  ]
+  "expo": {
+    "name": "KostFinder",
+    "slug": "kostfinder",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "android": {
+      "package": "com.umm.kostfinder",
+      "versionCode": 1,
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "VIBRATE"
+      ]
+    },
+    "ios": {
+      "bundleIdentifier": "com.umm.kostfinder",
+      "buildNumber": "1"
+    },
+    "extra": {
+      "appEnv": "production",
+      "eas": {
+        "projectId": "b2096441-93b4-4e34-907d-16d131ed3c77"
+      }
+    }
+  }
 }

@@ -14,6 +14,7 @@ import LocationMapScreen from './LocationMapScreen';
 import NotificationCenterScreen from './NotificationCenterScreen';
 import ProfileLifecycleScreen from './ProfileLifecycleScreen';
 import PerformanceMonitorScreen from './PerformanceMonitorScreen';
+import ReleaseReadinessScreen from './ReleaseReadinessScreen';
 
 export default function HomeScreen({ token, onLogout }) {
   // Task 01 & 02 (Week 12): Konsumsi Global State & Persisted Theme dari Context
@@ -37,6 +38,7 @@ export default function HomeScreen({ token, onLogout }) {
   const [showNotifScreen, setShowNotifScreen] = useState(false);
   const [showProfileScreen, setShowProfileScreen] = useState(false);
   const [showPerfScreen, setShowPerfScreen] = useState(false);
+  const [showReleaseScreen, setShowReleaseScreen] = useState(false);
 
   // Task 03 (Week 11): Menangani Interaksi Saat Pengguna Mengetuk Notifikasi (Deep Linking)
   useEffect(() => {
@@ -46,6 +48,7 @@ export default function HomeScreen({ token, onLogout }) {
       setShowNotifScreen(false);
       setShowProfileScreen(false);
       setShowPerfScreen(false);
+      setShowReleaseScreen(false);
       if (targetScreen === 'survey') {
         setShowMapScreen(false);
         setShowTodoScreen(true);
@@ -156,6 +159,10 @@ export default function HomeScreen({ token, onLogout }) {
     return <PerformanceMonitorScreen onBack={() => setShowPerfScreen(false)} />;
   }
 
+  if (showReleaseScreen) {
+    return <ReleaseReadinessScreen onBack={() => setShowReleaseScreen(false)} />;
+  }
+
   if (loading) {
     return (
       <View style={[styles.centerContainer, isDark && styles.containerDark]}>
@@ -205,7 +212,7 @@ export default function HomeScreen({ token, onLogout }) {
         </TouchableOpacity>
       </View>
 
-      {/* Bar Navigasi Fitur Praktikum (Week 8 - Week 13) */}
+      {/* Bar Navigasi Fitur Praktikum (Week 8 - Week 14) */}
       <View style={styles.navBar}>
         <TouchableOpacity 
           style={[styles.navPill, { backgroundColor: '#F3E5F5' }]} 
@@ -236,6 +243,12 @@ export default function HomeScreen({ token, onLogout }) {
           onPress={() => setShowPerfScreen(true)}
         >
           <Text style={[styles.navPillText, { color: '#00838F' }]}>⚡ Perf</Text>
+        </TouchableOpacity>
+        <TouchableOpacity 
+          style={[styles.navPill, { backgroundColor: '#FFF3CD' }]} 
+          onPress={() => setShowReleaseScreen(true)}
+        >
+          <Text style={[styles.navPillText, { color: '#765C00' }]}>🚀 RC</Text>
         </TouchableOpacity>
       </View>
 
